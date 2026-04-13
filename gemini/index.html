@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>لعبة كونكت فور - Connect Four (Offline)</title>
+    <style>
+        /* تعريف المتغيرات للألوان لسهولة التعديل */
+        :root {
+            --board-color: #2563eb;
+            --player1-color: #ef4444;
+            --player2-color: #facc15;
+            --empty-color: #f8fafc;
+            --bg-gradient: radial-gradient(circle, #1e293b 0%, #0f172a 100%);
+        }
+
+        /* تنسيقات الصفحة الأساسية */
+        body {
+            background: var(--bg-gradient);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            overflow: hidden;
+            color: white;
+        }
+
+        .main-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            padding: 20px;
+        }
+
+        /* لوحة الحالة */
+        .status-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 1.5rem;
+            border-radius: 1rem;
+            text-align: center;
+            margin-bottom: 2rem;
+            min-width: 300px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        h1 {
+            font-size: 1.875rem;
+            font-weight: 800;
+            margin: 0 0 1rem 0;
+        }
+
+        .status-info {
+            font-size: 1.25rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        /* مؤشر الدور */
+        .turn-indicator {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background-color: var(--player1-color);
+            box-shadow: 0 0 10px rgba(0,0,0,0.3);
+            transition: background-color 0.3s;
+        }
+
+        /* أزرار التحكم */
+        .btn {
+            cursor: pointer;
+            border: none;
+            color: white;
+            font-weight: bold;
+            border-radius: 9999px;
+            padding: 0.6rem 1.5rem;
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            transition: all 0.3s;
+            font-size: 1rem;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.5);
+        }
+
+        /* منطقة اللعبة واللوحة */
+        .game-container {
+            perspective: 1000px;
+        }
+
+        .board {
+            background-color: var(--board-color);
+            padding: 15px;
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), inset 0 0 20px rgba(255, 255, 255, 0.2);
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 12px;
+            position: relative;
+            transform: rotateX(5deg);
+        }
+
+        .cell {
+            width: 60px;
+            height: 60px;
+            background-color: var(--empty-color);
+            border-radius: 50%;
+            box-shadow: inset 2px 4px 8px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+            position: relative;
+        }
+
+        @media (max-width: 500px) {
+            .cell { width: 40px; height: 40px; }
+            .board { gap: 8px; padding: 10px; }
+            .status-card { min-width: 260px; }
+        }
+
+        /* طبقة القطع (اللاعبين) */
+        .cell::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            border-radius: 50%;
+            transition: background-color 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .cell.player1::after {
+            background-color: var(--player1-color);
+            box-shadow: 0 4px 10px rgba(239, 68, 68, 0.5), inset -4px -4px 10px rgba(0,0,0,0.3);
+            animation: drop 0.5s ease-out;
+        }
+
+        .cell.player2::after {
+            background-color: var(--player2-color);
+            box-shadow: 0 4px 10px rgba(250, 204, 21, 0.5), inset -4px -4px 10px rgba(0,0,0,0.3);
+            animation: drop 0.5s ease-out;
+        }
+
+        /* تأثير الفوز */
+        .cell.winner {
+            animation: pulse 1s infinite alternate;
+            border: 4px solid white;
+            box-sizing: border-box;
+            z-index: 10;
+        }
+
+        @keyframes drop {
+            0% { transform: translateY(-300px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); filter: brightness(1.2); }
+            to { transform: scale(1.1); filter: brightness(1.5); }
+        }
+
+        /* شاشة النهاية */
+        .win-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            backdrop-filter: blur(8px);
+        }
+
+        .win-overlay h2 {
+            font-size: 3rem;
+            font-weight: 900;
+            margin-bottom: 2rem;
+            text-shadow: 0 0 20px rgba(255,255,255,0.3);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="main-wrapper">
+        <!-- Status Panel -->
+        <div class="status-card">
+            <h1>لعبة كونكت فور</h1>
+            <div id="gameStatus" class="status-info">
+                <span>دور اللاعب:</span>
+                <div id="turnDot" class="turn-indicator"></div>
+                <span id="playerText">الأحمر</span>
+            </div>
+            <button onclick="resetGame()" class="btn">
+                إعادة اللعب
+            </button>
+        </div>
+
+        <!-- The Board -->
+        <div class="game-container">
+            <div id="board" class="board">
+                <!-- Cells generated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Win Modal -->
+    <div id="winOverlay" class="win-overlay">
+        <h2 id="winMessage">فاز اللاعب الأحمر!</h2>
+        <button onclick="resetGame()" class="btn" style="padding: 1rem 2.5rem; font-size: 1.25rem;">
+            لعب مرة أخرى
+        </button>
+    </div>
+
+    <script>
+        const ROWS = 6;
+        const COLS = 7;
+        let currentPlayer = 1; 
+        let boardState = Array(ROWS).fill().map(() => Array(COLS).fill(0));
+        let gameActive = true;
+
+        const boardElement = document.getElementById('board');
+        const turnDot = document.getElementById('turnDot');
+        const playerText = document.getElementById('playerText');
+        const winOverlay = document.getElementById('winOverlay');
+        const winMessage = document.getElementById('winMessage');
+
+        // Initialize Board UI
+        function createBoard() {
+            boardElement.innerHTML = '';
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('cell');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.addEventListener('click', () => handleMove(c));
+                    boardElement.appendChild(cell);
+                }
+            }
+        }
+
+        function handleMove(col) {
+            if (!gameActive) return;
+
+            let rowToFill = -1;
+            for (let r = ROWS - 1; r >= 0; r--) {
+                if (boardState[r][col] === 0) {
+                    rowToFill = r;
+                    break;
+                }
+            }
+
+            if (rowToFill === -1) return; 
+
+            boardState[rowToFill][col] = currentPlayer;
+            updateCellUI(rowToFill, col, currentPlayer);
+
+            const winResult = checkWin(rowToFill, col);
+            if (winResult) {
+                endGame(winResult);
+                return;
+            }
+
+            if (boardState.flat().every(cell => cell !== 0)) {
+                endGame('draw');
+                return;
+            }
+
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            updateStatusUI();
+        }
+
+        function updateCellUI(row, col, player) {
+            const index = row * COLS + col;
+            const cell = boardElement.children[index];
+            cell.classList.add(player === 1 ? 'player1' : 'player2');
+        }
+
+        function updateStatusUI() {
+            if (currentPlayer === 1) {
+                turnDot.style.backgroundColor = 'var(--player1-color)';
+                playerText.textContent = 'الأحمر';
+            } else {
+                turnDot.style.backgroundColor = 'var(--player2-color)';
+                playerText.textContent = 'الأصفر';
+            }
+        }
+
+        function checkWin(r, c) {
+            const directions = [
+                { dr: 0, dc: 1 },  // Horizontal
+                { dr: 1, dc: 0 },  // Vertical
+                { dr: 1, dc: 1 },  // Diagonal \
+                { dr: 1, dc: -1 }  // Diagonal /
+            ];
+
+            for (const { dr, dc } of directions) {
+                let count = 1;
+                let winningCells = [{ r, c }];
+
+                for (let i = 1; i < 4; i++) {
+                    const nr = r + dr * i;
+                    const nc = c + dc * i;
+                    if (isValid(nr, nc) && boardState[nr][nc] === currentPlayer) {
+                        count++;
+                        winningCells.push({ r: nr, c: nc });
+                    } else break;
+                }
+
+                for (let i = 1; i < 4; i++) {
+                    const nr = r - dr * i;
+                    const nc = c - dc * i;
+                    if (isValid(nr, nc) && boardState[nr][nc] === currentPlayer) {
+                        count++;
+                        winningCells.push({ r: nr, c: nc });
+                    } else break;
+                }
+
+                if (count >= 4) return winningCells;
+            }
+            return null;
+        }
+
+        function isValid(r, c) {
+            return r >= 0 && r < ROWS && c >= 0 && c < COLS;
+        }
+
+        function endGame(result) {
+            gameActive = false;
+            if (result === 'draw') {
+                winMessage.textContent = 'تعادل!';
+            } else {
+                winMessage.textContent = currentPlayer === 1 ? 'فاز اللاعب الأحمر!' : 'فاز اللاعب الأصفر!';
+                result.forEach(cellPos => {
+                    const index = cellPos.r * COLS + cellPos.c;
+                    boardElement.children[index].classList.add('winner');
+                });
+            }
+            
+            setTimeout(() => {
+                winOverlay.style.display = 'flex';
+            }, 600);
+        }
+
+        function resetGame() {
+            boardState = Array(ROWS).fill().map(() => Array(COLS).fill(0));
+            currentPlayer = 1;
+            gameActive = true;
+            winOverlay.style.display = 'none';
+            createBoard();
+            updateStatusUI();
+        }
+
+        window.onload = createBoard;
+    </script>
+</body>
+</html>
