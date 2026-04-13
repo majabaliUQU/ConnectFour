@@ -1,16 +1,15 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Connect Four</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --board: #1e3a8a;
-      --cell: #0ea5e9;
-      --p1: #ef4444;
-      --p2: #facc15;
+      --board-color: #1e3a8a;
+      --cell-color: #0b1020;
+      --player1: #ef4444;
+      --player2: #facc15;
     }
 
     * { box-sizing: border-box; }
@@ -18,36 +17,32 @@
     body {
       margin: 0;
       font-family: system-ui, sans-serif;
-      background: var(--bg);
-      color: white;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 1rem;
+      justify-content: center;
+      min-height: 100vh;
+      background: #0f172a;
+      color: white;
     }
 
-    h1 { margin-bottom: 0.5rem; }
-
-    .status {
-      margin-bottom: 1rem;
-      font-size: 1rem;
-    }
+    h1 { margin: 10px; }
 
     .board {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 0.3rem;
-      background: var(--board);
-      padding: 0.4rem;
-      border-radius: 1rem;
-      width: 100%;
+      gap: 6px;
+      background: var(--board-color);
+      padding: 6px;
+      border-radius: 12px;
+      width: 95vw;
       max-width: 420px;
     }
 
     .cell {
       width: 100%;
-      aspect-ratio: 1;
-      background: var(--cell);
+      aspect-ratio: 1/1;
+      background: var(--cell-color);
       border-radius: 50%;
       display: flex;
       align-items: center;
@@ -56,38 +51,41 @@
     }
 
     .disc {
-      width: 80%;
-      height: 80%;
+      width: 85%;
+      height: 85%;
       border-radius: 50%;
-      background: transparent;
-      transition: 0.2s;
     }
 
-    .p1 { background: var(--p1); }
-    .p2 { background: var(--p2); }
+    .p1 { background: var(--player1); }
+    .p2 { background: var(--player2); }
+
+    .controls {
+      margin-top: 15px;
+    }
 
     button {
-      margin-top: 1rem;
-      padding: 0.6rem 1rem;
+      padding: 10px 16px;
+      border-radius: 8px;
       border: none;
-      border-radius: 0.5rem;
-      background: #22c55e;
-      color: white;
-      font-size: 1rem;
       cursor: pointer;
+      font-size: 16px;
     }
 
     @media (min-width: 768px) {
-      .status { font-size: 1.2rem; }
-      button { font-size: 1.1rem; }
+      .board { max-width: 600px; }
     }
   </style>
 </head>
 <body>
+
   <h1>Connect Four</h1>
-  <div class="status" id="status">Player 1's turn</div>
+  <div id="status">Player 1 Turn</div>
+
   <div class="board" id="board"></div>
-  <button onclick="resetGame()">Restart</button>
+
+  <div class="controls">
+    <button onclick="resetGame()">Restart</button>
+  </div>
 
   <script>
     const ROWS = 6;
@@ -104,28 +102,22 @@
       boardEl.innerHTML = '';
       gameOver = false;
       currentPlayer = 1;
-      statusEl.textContent = "Player 1's turn";
+      statusEl.textContent = 'Player 1 Turn';
 
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           const cell = document.createElement('div');
           cell.className = 'cell';
           cell.dataset.col = c;
-          cell.addEventListener('click', handleMove);
-
-          const disc = document.createElement('div');
-          disc.className = 'disc';
-          cell.appendChild(disc);
-
+          cell.addEventListener('click', handleClick);
           boardEl.appendChild(cell);
         }
       }
     }
 
-    function handleMove(e) {
+    function handleClick(e) {
       if (gameOver) return;
-
-      const col = e.currentTarget.dataset.col;
+      const col = +e.currentTarget.dataset.col;
 
       for (let r = ROWS - 1; r >= 0; r--) {
         if (board[r][col] === 0) {
@@ -133,14 +125,20 @@
           render();
 
           if (checkWin(r, col)) {
-            statusEl.textContent = `Player ${currentPlayer} wins!`;
+            statusEl.textContent = `Player ${currentPlayer} Wins!`;
+            gameOver = true;
+            return;
+          }
+
+          if (board.flat().every(cell => cell !== 0)) {
+            statusEl.textContent = 'Draw!';
             gameOver = true;
             return;
           }
 
           currentPlayer = currentPlayer === 1 ? 2 : 1;
-          statusEl.textContent = `Player ${currentPlayer}'s turn`;
-          return;
+          statusEl.textContent = `Player ${currentPlayer} Turn`;
+          break;
         }
       }
     }
@@ -150,54 +148,50 @@
       cells.forEach((cell, i) => {
         const r = Math.floor(i / COLS);
         const c = i % COLS;
-        const disc = cell.firstChild;
+        cell.innerHTML = '';
 
-        disc.className = 'disc';
-        if (board[r][c] === 1) disc.classList.add('p1');
-        if (board[r][c] === 2) disc.classList.add('p2');
+        if (board[r][c] !== 0) {
+          const disc = document.createElement('div');
+          disc.className = 'disc ' + (board[r][c] === 1 ? 'p1' : 'p2');
+          cell.appendChild(disc);
+        }
       });
     }
 
-    function checkWin(r, c) {
+    function checkWin(row, col) {
       const directions = [
-        [0, 1], [1, 0], [1, 1], [1, -1]
+        [0,1],[1,0],[1,1],[1,-1]
       ];
 
-      return directions.some(([dr, dc]) => {
+      for (let [dr, dc] of directions) {
         let count = 1;
 
-        count += countDir(r, c, dr, dc);
-        count += countDir(r, c, -dr, -dc);
+        for (let i = 1; i < 4; i++) {
+          const r = row + dr*i;
+          const c = col + dc*i;
+          if (r>=0 && r<ROWS && c>=0 && c<COLS && board[r][c] === currentPlayer) count++;
+          else break;
+        }
 
-        return count >= 4;
-      });
-    }
+        for (let i = 1; i < 4; i++) {
+          const r = row - dr*i;
+          const c = col - dc*i;
+          if (r>=0 && r<ROWS && c>=0 && c<COLS && board[r][c] === currentPlayer) count++;
+          else break;
+        }
 
-    function countDir(r, c, dr, dc) {
-      let count = 0;
-      let player = board[r][c];
-
-      let nr = r + dr;
-      let nc = c + dc;
-
-      while (
-        nr >= 0 && nr < ROWS &&
-        nc >= 0 && nc < COLS &&
-        board[nr][nc] === player
-      ) {
-        count++;
-        nr += dr;
-        nc += dc;
+        if (count >= 4) return true;
       }
-
-      return count;
+      return false;
     }
 
     function resetGame() {
       init();
     }
 
+    // Run offline (no dependencies)
     init();
   </script>
+
 </body>
 </html>
